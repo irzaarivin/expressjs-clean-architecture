@@ -31,6 +31,8 @@ module.exports = async (repositories, helpers, emitSocketEvent, data) => {
   const { getOneUser } = repositories.userRepositories
   const { email, username, password } = data
 
+  console.log(data)
+
   const validation = await validate(data)
   if (validation) return response.invalidData(validation)
 

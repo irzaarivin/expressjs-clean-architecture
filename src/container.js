@@ -1,5 +1,3 @@
-// container.js
-
 const { routes, socket } = require('./interface/routes/index')
 
 // ======================================================================== //
@@ -39,7 +37,7 @@ const repository = async (models) => {
 
 // ======================================================================== //
 
-const handler = async ({ repositories, helpers, emitSocketEvent, redis }) => {
+const usecase = async ({ repositories, helpers, emitSocketEvent, redis }) => {
     const users = require('./app/usecases/user/index')
     const socket = require('./app/usecases/socket/index')
     const auth = require('./app/usecases/auth/index')
@@ -53,18 +51,18 @@ const handler = async ({ repositories, helpers, emitSocketEvent, redis }) => {
 
 // ======================================================================== //
 
-const controller = async (handlers) => {
+const controller = async (usecases) => {
     const usersController = require('./interface/controllers/user.controller')
     const socketController = require('./interface/controllers/socket.controller')
     const authController = require('./interface/controllers/auth.controller')
 
     return {
-        usersController: await usersController(await handlers.user),
-        socketController: await socketController(await handlers),
-        authController: await authController(await handlers.auth),
+        usersController: await usersController(await usecases.user),
+        socketController: await socketController(await usecases),
+        authController: await authController(await usecases.auth),
     }
 }
 
 // ======================================================================== //
 
-module.exports = { model, repository, handler, controller, middlewares, helpers, routes, socket }
+module.exports = { model, repository, usecase, controller, middlewares, helpers, routes, socket }

@@ -36,7 +36,7 @@
     const { sequelize, Sequelize, Model, DataTypes, mongoose, redis } = require('./src/infrastructure/databases/index')
 
     // SOURCE FILE CONFIG
-    const { model, repository, handler, controller, middlewares, helpers, routes, socket } = require('./src/container')
+    const { model, repository, usecase, controller, middlewares, helpers, routes, socket } = require('./src/container')
 
     // MODELS
     const models = await model({ Sequelize, sequelize, Model, DataTypes, mongoose })
@@ -44,11 +44,11 @@
     // REPOSITORIES
     const repositories = await repository(models)
 
-    // HANDLERS
-    const handlers = await handler({ repositories, helpers, emitSocketEvent, redis })
+    // USECASES
+    const usecases = await usecase({ repositories, helpers, emitSocketEvent, redis })
 
     // CONTROLLERS
-    const controllers = await controller(handlers)
+    const controllers = await controller(usecases)
 
 
     // ======================================================================== //
@@ -66,6 +66,7 @@
 
     // RUNNING SERVER
     await routes(app, controllers, middlewares)
+    
 
     server.listen(port, () => {
         console.log('Server is running on port', port)
