@@ -4,6 +4,7 @@ module.exports = {
   environment: process.env.NODE_ENV || 'development',
   port: process.env.PORT || 3000,
   secret: process.env.SECRET || 'anjay-gacor-kang',
+  iss: process.env.ISS || 'anjay-mantap-kang',
   origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
   development: {
     // MySQL

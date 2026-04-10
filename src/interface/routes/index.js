@@ -8,6 +8,10 @@ const routes = async (app, controllers, middlewares) => {
 
   app.use(ErrorHandler)
 
+  app.get('/', (req, res) => {
+    res.status(200).json({ message: `Hello Bejir` })
+  })
+
   app.use('/auth', await authRoutes(authController))
   app.use('/user', await userRoutes(usersController, AuthChecker))
 
