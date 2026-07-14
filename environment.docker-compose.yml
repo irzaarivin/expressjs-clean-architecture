@@ -1,0 +1,355 @@
+# Development dependencies only.
+#
+# Usage examples:
+#   docker compose -f environment.docker-compose.yml up -d mysql phpmyadmin
+#   docker compose -f environment.docker-compose.yml up -d mongodb mongo-express
+#   docker compose -f environment.docker-compose.yml --profile all up -d
+#
+# This file intentionally does not run the Node.js app. Keep application services
+# in docker-compose.yml and use this file for databases, brokers, gateways, and UIs.
+
+name: cleanarch-environment
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: cleanarch-mysql
+    restart: unless-stopped
+    profiles: ["mysql", "database", "all"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: cleanarch
+      MYSQL_ROOT_HOST: "%"
+    ports:
+      - "3306:3306"
+    volumes:
+      - cleanarch_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleanarch-dev
+
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    container_name: cleanarch-phpmyadmin
+    restart: unless-stopped
+    profiles: ["mysql", "database-ui", "all"]
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: root
+      UPLOAD_LIMIT: 256M
+    ports:
+      - "8081:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - cleanarch-dev
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: cleanarch-postgres
+    restart: unless-stopped
+    profiles: ["postgres", "database", "all"]
+    environment:
+      POSTGRES_USER: cleanarch
+      POSTGRES_PASSWORD: cleanarch
+      POSTGRES_DB: cleanarch
+    ports:
+      - "5432:5432"
+    volumes:
+      - cleanarch_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cleanarch -d cleanarch"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleanarch-dev
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: cleanarch-pgadmin
+    restart: unless-stopped
+    profiles: ["postgres", "database-ui", "all"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@cleanarch.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - cleanarch_pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - cleanarch-dev
+
+  adminer:
+    image: adminer:4
+    container_name: cleanarch-adminer
+    restart: unless-stopped
+    profiles: ["database-ui", "all"]
+    ports:
+      - "8083:8080"
+    networks:
+      - cleanarch-dev
+
+  mongodb:
+    image: mongo:7
+    container_name: cleanarch-mongodb
+    restart: unless-stopped
+    profiles: ["mongo", "database", "all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: root
+      MONGO_INITDB_DATABASE: cleanarch
+    ports:
+      - "27017:27017"
+    volumes:
+      - cleanarch_mongodb_data:/data/db
+      - cleanarch_mongodb_config:/data/configdb
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleanarch-dev
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: cleanarch-mongo-express
+    restart: unless-stopped
+    profiles: ["mongo", "database-ui", "all"]
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: root
+      ME_CONFIG_MONGODB_SERVER: mongodb
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    ports:
+      - "8082:8081"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - cleanarch-dev
+
+  redis:
+    image: redis:7-alpine
+    container_name: cleanarch-redis
+    restart: unless-stopped
+    profiles: ["redis", "cache", "all"]
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - cleanarch_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleanarch-dev
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: cleanarch-redisinsight
+    restart: unless-stopped
+    profiles: ["redis", "cache-ui", "all"]
+    ports:
+      - "5540:5540"
+    volumes:
+      - cleanarch_redisinsight_data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - cleanarch-dev
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: cleanarch-rabbitmq
+    restart: unless-stopped
+    profiles: ["rabbitmq", "broker", "all"]
+    environment:
+      RABBITMQ_DEFAULT_USER: cleanarch
+      RABBITMQ_DEFAULT_PASS: cleanarch
+      RABBITMQ_DEFAULT_VHOST: cleanarch
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - cleanarch_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleanarch-dev
+
+  kafka:
+    image: bitnami/kafka:3.7
+    container_name: cleanarch-kafka
+    restart: unless-stopped
+    profiles: ["kafka", "broker", "all"]
+    environment:
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+      KAFKA_KRAFT_CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    ports:
+      - "9094:9094"
+    volumes:
+      - cleanarch_kafka_data:/bitnami/kafka
+    networks:
+      - cleanarch-dev
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: cleanarch-kafka-ui
+    restart: unless-stopped
+    profiles: ["kafka", "broker-ui", "all"]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: cleanarch
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "8087:8080"
+    depends_on:
+      - kafka
+    networks:
+      - cleanarch-dev
+
+  minio:
+    image: minio/minio:latest
+    container_name: cleanarch-minio
+    restart: unless-stopped
+    profiles: ["minio", "storage", "all"]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin12345
+      MINIO_BROWSER_REDIRECT_URL: http://localhost:9001
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - cleanarch_minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleanarch-dev
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cleanarch-mailpit
+    restart: unless-stopped
+    profiles: ["mail", "all"]
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - cleanarch-dev
+
+  kong-database:
+    image: postgres:16-alpine
+    container_name: cleanarch-kong-database
+    restart: unless-stopped
+    profiles: ["kong", "gateway", "all"]
+    environment:
+      POSTGRES_USER: kong
+      POSTGRES_PASSWORD: kong
+      POSTGRES_DB: kong
+    ports:
+      - "5433:5432"
+    volumes:
+      - cleanarch_kong_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kong -d kong"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cleanarch-dev
+
+  kong-migrations:
+    image: kong:3.7
+    container_name: cleanarch-kong-migrations
+    profiles: ["kong", "gateway", "all"]
+    command: kong migrations bootstrap
+    environment:
+      KONG_DATABASE: postgres
+      KONG_PG_HOST: kong-database
+      KONG_PG_USER: kong
+      KONG_PG_PASSWORD: kong
+      KONG_PG_DATABASE: kong
+    depends_on:
+      kong-database:
+        condition: service_healthy
+    networks:
+      - cleanarch-dev
+
+  kong:
+    image: kong:3.7
+    container_name: cleanarch-kong
+    restart: unless-stopped
+    profiles: ["kong", "gateway", "all"]
+    environment:
+      KONG_DATABASE: postgres
+      KONG_PG_HOST: kong-database
+      KONG_PG_USER: kong
+      KONG_PG_PASSWORD: kong
+      KONG_PG_DATABASE: kong
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001, 0.0.0.0:8444 ssl
+    ports:
+      - "8000:8000"
+      - "8443:8443"
+      - "8001:8001"
+      - "8444:8444"
+    depends_on:
+      kong-database:
+        condition: service_healthy
+      kong-migrations:
+        condition: service_completed_successfully
+    networks:
+      - cleanarch-dev
+
+networks:
+  cleanarch-dev:
+    name: cleanarch-dev
+    driver: bridge
+
+volumes:
+  cleanarch_mysql_data:
+  cleanarch_postgres_data:
+  cleanarch_pgadmin_data:
+  cleanarch_mongodb_data:
+  cleanarch_mongodb_config:
+  cleanarch_redis_data:
+  cleanarch_redisinsight_data:
+  cleanarch_rabbitmq_data:
+  cleanarch_kafka_data:
+  cleanarch_minio_data:
+  cleanarch_kong_postgres_data:
