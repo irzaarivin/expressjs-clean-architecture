@@ -28,7 +28,7 @@ const model = async ({ Sequelize, sequelize, Model, DataTypes, mongoose }) => {
 // ======================================================================== //
 
 const repository = async (models) => {
-    const userRepositories = require('./infrastructure/repositories/user.repository')
+    const userRepositories = require('./domain/repositories/user.repository')
 
     return {
         userRepositories: await userRepositories(models),

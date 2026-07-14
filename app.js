@@ -2,6 +2,7 @@
 
     // DECLARE EXPRESSJS
     const config = require('./src/infrastructure/config/config')
+    const client = require('prom-client');
     const express = require('express')
     const session = require('express-session')
     const app = express()
@@ -11,6 +12,19 @@
     const cors = require('cors')
     const port = config.port || 3000
     const { initSocket, listenToSocketEvents, emitSocketEvent } = require("./src/app/utils/socket")
+
+
+    // ======================================================================== //
+    // ======================================================================== //
+
+
+    // PROMETEHUS CONFIG
+    client.collectDefaultMetrics({ timeout: 5000 });
+    const httpRequestCounter = new client.Counter({
+        name: 'http_requests_total',
+        help: 'Total number of HTTP requests',
+        labelNames: ['method', 'route', 'status']
+    });
 
 
     // ======================================================================== //
