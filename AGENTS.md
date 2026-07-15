@@ -1,659 +1,105 @@
-# AI Agent Development Guide
+# Repository Guidelines
 
-Panduan ini wajib diikuti oleh AI Agent saat mengembangkan project ini. Project ini memakai gaya Clean Architecture sederhana dengan dependency injection manual lewat `src/container.js`. Jangan menambahkan fitur dengan langsung menaruh semua logic di route atau controller.
+## Project Structure & Module Organization
 
-Aturan paling penting: setiap perubahan wajib mengikuti struktur project yang sudah ada, pola sintaks yang sudah ada, alur dependency yang sudah ada, dan lokasi file yang sudah ada. AI Agent tidak boleh mengubah struktur besar project, memindahkan layer, mengganti pola module, atau memperkenalkan gaya sintaks baru hanya karena dianggap lebih rapi.
+This is a Node.js Express app using a simple Clean Architecture flow. `app.js` bootstraps the server, middleware, database, dependency container, routes, and Socket.IO. `src/container.js` wires dependencies in order: model -> repository -> use case -> controller -> route.
 
-Sebelum menulis kode baru, baca dulu file existing pada layer yang sama dan tiru polanya. Contoh: jika membuat use case baru, lihat pola di `src/app/usecases/*/*.js`; jika membuat route baru, lihat pola di `src/interface/routes/*.route.js`; jika membuat controller baru, lihat pola di `src/interface/controllers/*.controller.js`; jika membuat repository baru, lihat pola di `src/domain/repositories/*.repository.js`.
+Domain models live in `src/domain/models`, Sequelize repositories in `src/domain/repositories`, and business actions in `src/app/usecases/<module>`. Shared helpers and utilities are in `src/app/helpers` and `src/app/utils`. HTTP controllers and routes are in `src/interface/controllers` and `src/interface/routes`. Infrastructure config, database adapters, migrations, and seeders are in `src/infrastructure`. There is no dedicated test or asset directory currently.
 
-## Prinsip Utama
+## Build, Test, and Development Commands
 
-- Ikuti struktur layer yang sudah ada: `interface` -> `app/usecases` -> `domain/repositories` -> `domain/models`.
-- Gunakan CommonJS (`require`, `module.exports`), bukan ESM (`import/export`).
-- Gunakan factory async seperti pola existing: `module.exports = async (...) => { ... }`.
-- Controller hanya bertugas membaca request dan mengirim response.
-- Business logic, validasi, dan orkestrasi data harus berada di use case.
-- Query database hanya boleh berada di repository.
-- Model Sequelize berada di `src/domain/models`, tetapi jangan akses model langsung dari controller/usecase.
-- Semua dependency utama harus di-inject lewat `src/container.js`.
-- Gunakan `helpers.response` untuk format response HTTP.
-- Gunakan `Joi` untuk validasi input request.
-- Jangan membuat struktur folder baru tanpa alasan kuat. Ikuti pola module yang sudah ada.
-- Jangan mengubah arsitektur, urutan dependency, nama folder utama, atau cara wiring dependency yang sudah ada.
-- Jangan mencampur tanggung jawab antar-layer. Setiap layer harus mengikuti pola sintaks dan tanggung jawab layer tersebut.
+- `npm install`: install dependencies from `package-lock.json`.
+- `npm run dev`: run the API with `nodemon app --host 0.0.0.0`.
+- `npm run migrate`: apply Sequelize migrations.
+- `npm run seed`: run all configured seeders.
+- `npm run migrate:fresh`: undo all migrations, then migrate again.
+- `npm run migrate:fresh:seed`: reset the schema and seed data.
+- `npm test`: currently starts the app with the Node inspector; it is not a unit test runner.
 
-## Aturan Wajib Per Layer
+## Coding Style & Naming Conventions
 
-Setiap layer punya pola sintaks sendiri. AI Agent wajib melihat dan meniru file existing pada layer tersebut sebelum membuat file baru.
+Use CommonJS (`require`, `module.exports`), `async/await`, four-space indentation, and omit semicolons unless matching nearby code. Keep controllers thin: read request data, call a use case, and return `res.status(result.statusCode).json(result.data)`. Put validation and orchestration in use cases with Joi and `helpers.response`. Query Sequelize only from repositories. Use kebab-case for use case files, such as `get-by-id.js`, and camelCase for methods. Wire new dependencies through `src/container.js`.
 
-### Use Case
+## Testing Guidelines
 
-Lokasi:
+No formal testing framework or coverage target is configured. For behavior changes, document manual verification steps and run the relevant migration or dev commands. If adding tests, keep them near the module or in a future `test/` directory, and name files after the behavior under test.
 
-```text
-src/app/usecases/<module>/*.js
-src/app/usecases/<module>/index.js
-```
+## Commit & Pull Request Guidelines
 
-Pola yang wajib diikuti:
+Git history uses short imperative, Title Case summaries such as `Add Dependency Environment`. Keep commits focused and describe the user-facing or architectural change. Pull requests should include purpose, changed routes or use cases, database migration notes, manual test results, and screenshots only for UI-visible changes.
 
-- Satu file use case mewakili satu aksi bisnis.
-- File use case mengekspor satu function async dengan pola `module.exports = async (...) => { ... }`.
-- Dependency masuk dari binder `index.js`, bukan dibuat sendiri di dalam use case.
-- Validasi request dilakukan di use case dengan `Joi`.
-- Use case mengambil repository dari object `repositories`.
-- Use case mengambil response helper dari `helpers.response`.
-- Use case tidak menerima `req` atau `res`.
-- Use case tidak melakukan query Sequelize langsung.
-- Use case HTTP mengembalikan object response dari `helpers.response`.
+## Security & Configuration
 
-Contoh referensi pola:
+Use environment-based configuration through `src/infrastructure/config/config.js`; never hardcode secrets. Protected routes must use `AuthChecker`, and role-gated routes must add `RoleChecker(...)`.
 
-- `src/app/usecases/auth/register.js`
-- `src/app/usecases/auth/login.js`
-- `src/app/usecases/user/delete.js`
-- `src/app/usecases/user/update.js`
-- `src/app/usecases/user/index.js`
 
-### Controller
+# IMPORTANT THINGS WHEN DEVELOP IN THIS PROJECT
 
-Lokasi:
+## Arsitektur
 
-```text
-src/interface/controllers/*.controller.js
-```
+Dilarang mengubah arsitektur yang telah di terapkan.
+Jangan lupakan file src/container.js sebagai Dependency Injection terhadap seluruh layer.
+Dilarang mengubah sintaks yang sudah ditetapkan sebagai bagian dari arsitektur.
 
-Pola yang wajib diikuti:
+# HOW TO MAKE...
 
-- Controller menerima use case yang sudah di-inject.
-- Controller membaca data dari `req.params`, `req.query`, `req.body`, atau `req.file`.
-- Controller memanggil use case.
-- Controller mengirim response dengan `res.status(result.statusCode).json(result.data)`.
-- Controller memakai `try/catch` dan meneruskan error ke `next(err)`.
-- Controller tidak berisi validasi Joi, business logic, hashing password, atau query database.
+## MODEL :
 
-Contoh referensi pola:
+- Buatlah model di dalam folder src/domain/models/.
+- Struktur model harus mengikuti file src/domain/models/User.js sebagai contohnya.
+- Setiap model yang telah dibuat harus diinject ke dalam file src/container.js (pelajari variable model dan alurnya).
 
-- `src/interface/controllers/user.controller.js`
-- `src/interface/controllers/auth.controller.js`
-- `src/interface/controllers/socket.controller.js`
+## REPOSITORY :
 
-### Route
+- Buatlah file repository di dalam folder src/domain/repositories/.
+- Struktur repository harus mengikuti file src/domain/repositories/user.repository.js sebagai contohnya.
+- Setiap repository yang telah dibuat harus diinject ke dalam file src/container.js di bawah variable model (pelajari variable repository dan alurnya).
+- Seluruh model yang telah diinject ke variable model akan dimasukan ke variable repository sebagai parameter (file src/container.js).
 
-Lokasi:
+## USECASE ;
 
-```text
-src/interface/routes/*.route.js
-src/interface/routes/index.js
-```
+- Buatlah usecase di dalam folder src/app/usecases/{folder_nama_modulenya}/{nama_usecasenya}.
+- Struktur usecase harus mengikuti file src/app/usecases/user/update.js sebagai contohnya.
+- Setiap folder module di dalam folder src/app/usecases/ harus memiliki satu file index.js sebagai entry point seluruh usecase di dalamnya, pelajari file src/app/usecases/user/index.js sebagai contohnya.
+- Setiap usecase yang telah dibuat, harus dimasukkan ke dalam file index.js di dalam folder yang sama.
+- Setiap file index.js di dalam folder module di dalam src/app/usecases/ harus di inject ke dalam file src/container.js di bawah variable repository (pelajari variable usecase dan alurnya).
+- Seluruh file repository yang telah diinject ke dalam variable repository akan dimasukan ke variable usecase sebagai parameter (file src/container.js).
 
-Pola yang wajib diikuti:
+## CONTROLLER :
 
-- Route memakai `express.Router()` untuk HTTP route.
-- Route hanya menghubungkan URL, middleware, dan controller method.
-- Route tidak berisi business logic.
-- Protected route memakai `AuthChecker`.
-- Role based route memakai `RoleChecker(...)`.
-- Route module baru harus didaftarkan di `src/interface/routes/index.js`.
+- Buatlah controller di dalam folder src/interface/controllers.
+- Struktur controller harus mengikuti file src/interface/controllers/user.controller.js sebagai contohnya.
+- Setiap controller yang telah dibuat harus diinject ke dalam file src/container.js di bawah variable usecase (pelajari variable controller dan alurnya).
+- Seluruh usecase yang telah diinject ke dalam variable usecase akan dimasukan ke variable controller sebagai parameter (file src/container.js).
 
-Contoh referensi pola:
+## ROUTE :
 
-- `src/interface/routes/auth.route.js`
-- `src/interface/routes/user.route.js`
-- `src/interface/routes/socket.route.js`
-- `src/interface/routes/index.js`
+- Buatlah routing di dalam folder src/interface/routes/.
+- Struktur routing harus mengikuti file src/interface/routes/user.route.js sebagai contohnya.
+- Setiap routing yang telah dibuat harus diinject ke dalam file index.js di dalam folder yang sama sebagai endpoint url yang berbeda pada variable routes (pelajari file src/interface/routes/index.js dan alurnya).
 
-### Repository
+## MIDDLEWARE :
 
-Lokasi:
+- Buatlah middleware didalam file di dalam folder src/interface/middlewares/.
+- Struktur middleware harus mengikuti file src/interface/middlewares/AuthChecker.js sebagai contohnya.
+- Masukkan file middleware ke dalam file src/container.js di variable middlewares (pelajari file container.js dan alurnya).
 
-```text
-src/domain/repositories/*.repository.js
-```
+## HELPER :
 
-Pola yang wajib diikuti:
+- Buatlah helper didalam file di dalam folder src/app/helpers/.
+- Struktur helper harus mengikuti file src/app/helpers/minio.js sebagai contohnya.
+- Masukkan file helper ke dalam file src/container.js di variable helpers (pelajari file container.js dan alurnya).
 
-- Repository mengekspor factory async: `module.exports = async ({ ModelName }) => { return { ... } }`.
-- Repository adalah satu-satunya layer yang boleh memanggil model Sequelize untuk query data.
-- Repository method memakai `try/catch` untuk operasi database.
-- Repository tidak memakai `helpers.response`.
-- Repository tidak menerima `req` atau `res`.
-- Repository tidak menghasilkan HTTP status code.
+## COMPLETE BUSINESS LOGIC :
 
-Contoh referensi pola:
+- Buatlah terlebih dahulu modelnya jika belum ada (ikuti aturan diatas).
+- Masukkan model ke dalam file container.js.
+- Buatlah file repository untuk model yang telah dibuat (ikuti aturan diatas).
+- Masukkan repository ke dalam file container.js kemudian inject variable model sebagai parameter.
+- Buatlah file usecase untuk business logic yang dibutuhkan (ikuti aturan diatas).
+- Masukkan index.js di setiap module usecase ke dalam file container.js kemudian inject variable repository sebagai parameter.
+- Buatlah file controller untuk module usecase tersebut (ikuti aturan diatas).
+- Masukkan file controller ke dalam file src/container.js  kemudian inject variable usecase sebagai parameter.
+- Buatlan routing untuk endpoint yang dibutuhkan untuk module tersebut (ikuti aturan diatas).
+- Inisiasi variable controller yang telah diinject di dalam file src/interface/routes/index.js (ikuti contoh yang sudah ada).
 
-- `src/domain/repositories/user.repository.js`
-
-### Model
-
-Lokasi:
-
-```text
-src/domain/models/*.js
-```
-
-Pola yang wajib diikuti:
-
-- Model memakai Sequelize `Model.init`.
-- Model mengekspor factory async.
-- Nama model, `tableName`, enum, dan `timestamps` harus konsisten dengan migration.
-- Model tidak berisi business logic request/response.
-
-Contoh referensi pola:
-
-- `src/domain/models/User.js`
-
-### Container
-
-Lokasi:
-
-```text
-src/container.js
-```
-
-Pola yang wajib diikuti:
-
-- Semua model, repository, use case, dan controller baru harus di-wire di `container.js`.
-- Jangan membuat dependency manual di route/controller/usecase.
-- Urutan wiring wajib tetap: `model` -> `repository` -> `usecase` -> `controller` -> `routes`.
-- Jika menambahkan module baru, update bagian `model`, `repository`, `usecase`, dan `controller` sesuai kebutuhan.
-
-## Struktur Project
-
-```text
-app.js
-src/
-  container.js
-  domain/
-    models/
-    repositories/
-  app/
-    usecases/
-    helpers/
-    utils/
-  infrastructure/
-    config/
-    databases/
-    migrations/
-    seeders/
-  interface/
-    controllers/
-    middlewares/
-    routes/
-```
-
-### `app.js`
-
-`app.js` adalah bootstrap aplikasi. File ini:
-
-- Membuat Express app dan HTTP server.
-- Mengaktifkan middleware global.
-- Load database dari `src/infrastructure/databases/index.js`.
-- Load dependency builder dari `src/container.js`.
-- Membuat models, repositories, usecases, controllers.
-- Menginisialisasi Socket.IO.
-- Register route HTTP.
-- Menjalankan server.
-
-Jangan menaruh business logic di `app.js`.
-
-### `src/container.js`
-
-Ini adalah composition root project. Semua model, repository, usecase, controller, middleware, helper, dan route dirangkai di sini.
-
-Jika menambahkan module baru, update `container.js` pada bagian yang sesuai:
-
-- `model` untuk model/domain Sequelize baru.
-- `repository` untuk repository baru di `src/domain/repositories`.
-- `usecase` untuk kumpulan use case baru.
-- `controller` untuk controller baru.
-- `middlewares` jika menambahkan middleware baru.
-- `helpers` jika menambahkan helper reusable baru.
-
-## Alur HTTP Request
-
-```text
-Route
-  -> Controller
-  -> Use case
-  -> Repository
-  -> Sequelize Model / Database
-  -> Repository
-  -> Use case
-  -> Controller
-  -> HTTP response
-```
-
-Contoh pola existing:
-
-- Route user: `src/interface/routes/user.route.js`
-- Controller user: `src/interface/controllers/user.controller.js`
-- Use case user: `src/app/usecases/user/*.js`
-- Use case binder: `src/app/usecases/user/index.js`
-- Repository user: `src/domain/repositories/user.repository.js`
-- Model user: `src/domain/models/User.js`
-
-## Aturan Menambahkan Endpoint HTTP Baru
-
-Saat menambahkan endpoint baru pada module existing, lakukan urutan ini:
-
-1. Buat file use case di `src/app/usecases/<module>/<action>.js`.
-2. Export dan bind use case di `src/app/usecases/<module>/index.js`.
-3. Tambahkan method controller di `src/interface/controllers/<module>.controller.js`.
-4. Tambahkan route di `src/interface/routes/<module>.route.js`.
-5. Jika perlu operasi database baru, tambahkan method repository di `src/domain/repositories/<module>.repository.js`.
-6. Jika perlu response HTTP, return object dari `helpers.response`.
-
-Jangan langsung query database di controller. Jangan langsung memanggil Sequelize model di use case.
-
-### Template Use Case
-
-```js
-const Joi = require('joi')
-
-const validate = (data) => {
-    const schema = Joi.object({
-        id: Joi.number().required().messages({
-            'number.base': 'id harus berupa angka.',
-            'any.required': 'id diperlukan dan tidak boleh kosong.'
-        })
-    })
-
-    const { error } = schema.validate(data, { abortEarly: false })
-    return error
-}
-
-module.exports = async (repositories, helpers, payload) => {
-    const { response } = helpers
-    const { someRepositoryMethod } = repositories.userRepositories
-
-    const validation = validate(payload)
-    if (validation) return response.invalidData(validation.message)
-
-    const data = await someRepositoryMethod(payload)
-    if (!data) return response.notFound('Data tidak ditemukan')
-
-    return response.success(data)
-}
-```
-
-### Template Bind Use Case
-
-Di `src/app/usecases/<module>/index.js`:
-
-```js
-const actionName = require('./action-name')
-
-const moduleName = async (repositories, helpers, emitSocketEvent) => {
-    return {
-        actionName: await actionName.bind(null, repositories, helpers),
-    }
-}
-
-module.exports = moduleName
-```
-
-Jika use case perlu emit Socket.IO event, bind `emitSocketEvent`:
-
-```js
-actionName: await actionName.bind(null, repositories, helpers, emitSocketEvent)
-```
-
-### Template Controller Method
-
-```js
-const actionName = async (req, res, next) => {
-    try {
-        const result = await usecaseName(req.body)
-        res.status(result.statusCode).json(result.data)
-    } catch (err) {
-        next(err)
-    }
-}
-```
-
-Controller harus memakai `try/catch` dan meneruskan error ke `next(err)`.
-
-### Template Route
-
-```js
-module.exports = async (controller, AuthChecker) => {
-    routes.use(AuthChecker)
-
-    routes.get('/', controller.get)
-    routes.post('/', controller.create)
-
-    return routes
-}
-```
-
-Gunakan middleware sesuai kebutuhan:
-
-- Public route: tidak perlu `AuthChecker`.
-- Protected route: gunakan `AuthChecker`.
-- Role based route: gunakan `RoleChecker(...)` setelah `AuthChecker`.
-
-## Aturan Menambahkan Module Baru
-
-Misalnya ingin menambahkan module `course`, ikuti struktur ini:
-
-```text
-src/domain/models/Course.js
-src/domain/repositories/course.repository.js
-src/app/usecases/course/index.js
-src/app/usecases/course/get.js
-src/app/usecases/course/create.js
-src/interface/controllers/course.controller.js
-src/interface/routes/course.route.js
-src/infrastructure/migrations/<timestamp>-create-courses.js
-```
-
-Lalu update:
-
-- `src/container.js`
-- `src/interface/routes/index.js`
-
-Urutan dependency di `container.js` harus tetap:
-
-```text
-model -> repository -> usecase -> controller -> routes
-```
-
-Contoh penambahan di `container.js`:
-
-```js
-const Course = require('./domain/models/Course')
-
-return {
-    User: await User({ Sequelize, sequelize, Model, DataTypes }),
-    Course: await Course({ Sequelize, sequelize, Model, DataTypes }),
-}
-```
-
-```js
-const courseRepositories = require('./domain/repositories/course.repository')
-
-return {
-    userRepositories: await userRepositories(models),
-    courseRepositories: await courseRepositories(models),
-}
-```
-
-```js
-const courses = require('./app/usecases/course/index')
-
-return {
-    user: await users(repositories, helpers, emitSocketEvent),
-    socket: await socket(repositories, helpers, emitSocketEvent),
-    auth: await auth(repositories, helpers, emitSocketEvent),
-    course: await courses(repositories, helpers, emitSocketEvent),
-}
-```
-
-```js
-const courseController = require('./interface/controllers/course.controller')
-
-return {
-    usersController: await usersController(await usecases.user),
-    socketController: await socketController(await usecases),
-    authController: await authController(await usecases.auth),
-    courseController: await courseController(await usecases.course),
-}
-```
-
-## Aturan Repository
-
-Repository berada di:
-
-```text
-src/domain/repositories/*.repository.js
-```
-
-Repository bertugas:
-
-- Menerjemahkan kebutuhan use case menjadi query Sequelize.
-- Mengakses model Sequelize.
-- Mengembalikan data mentah/model instance ke use case.
-- Menangani query filter, `findOne`, `findByPk`, `create`, `update`, `destroy`, `bulkCreate`.
-
-Repository tidak boleh:
-
-- Membaca `req` atau `res`.
-- Menghasilkan HTTP status.
-- Menggunakan `helpers.response`.
-- Berisi business rule yang seharusnya ada di use case.
-
-Pola repository:
-
-```js
-module.exports = async ({ SomeModel }) => {
-    return {
-        getOne: async (param) => {
-            try {
-                return await SomeModel.findOne({ where: param })
-            } catch (error) {
-                console.error(error)
-                throw new Error(error)
-            }
-        },
-    }
-}
-```
-
-Catatan: walaupun folder bernama `domain/repositories`, repository di project ini masih berisi implementasi query Sequelize. Ikuti pola existing tersebut sampai ada refactor arsitektur yang eksplisit.
-
-## Aturan Model dan Migration
-
-Model Sequelize berada di:
-
-```text
-src/domain/models
-```
-
-Migration Sequelize berada di:
-
-```text
-src/infrastructure/migrations
-```
-
-Saat menambahkan atau mengubah tabel:
-
-- Update model.
-- Tambahkan migration.
-- Pastikan field model dan migration konsisten.
-- Gunakan `timestamps: true` jika memakai `createdAt` dan `updatedAt`.
-- Untuk enum, samakan nilai enum antara model dan migration.
-
-Jalankan migration dengan:
-
-```bash
-npm run migrate
-```
-
-## Aturan Response
-
-Gunakan helper di `src/app/helpers/response.js`.
-
-Format use case HTTP harus mengembalikan object:
-
-```js
-{
-    statusCode: 200,
-    data: {
-        status: 'success',
-        data: ...
-    }
-}
-```
-
-Gunakan helper berikut:
-
-- `response.success(data, message)`
-- `response.created(data, message)`
-- `response.successNoContent(message)`
-- `response.invalidData(error)`
-- `response.unauthorized(message)`
-- `response.forbidden(message)`
-- `response.notFound(message)`
-- `response.conflict(message)`
-- `response.serverError(error)`
-
-Controller kemudian mengirim:
-
-```js
-res.status(result.statusCode).json(result.data)
-```
-
-Jangan membuat format response baru kecuali seluruh project juga di-refactor.
-
-## Aturan Validasi
-
-- Gunakan `Joi`.
-- Letakkan fungsi `validate` di dalam file use case jika validasinya spesifik untuk use case tersebut.
-- Gunakan custom message bahasa Indonesia jika mengikuti pola existing.
-- Return `response.invalidData(...)` saat validasi gagal.
-
-Contoh:
-
-```js
-const validation = validate(payload)
-if (validation) return response.invalidData(validation.message)
-```
-
-## Aturan Auth dan Role
-
-- Login menghasilkan JWT lewat `src/app/utils/jwt.js`.
-- HTTP protected route memakai `AuthChecker`.
-- Role based route memakai `RoleChecker`.
-- Jangan decode JWT manual di controller. Pakai `req.user` dari `AuthChecker`.
-- Jangan menaruh secret atau credential hardcoded di fitur baru. Gunakan `src/infrastructure/config/config.js` dan `.env`.
-
-Contoh route protected dengan role:
-
-```js
-routes.post(
-    '/admin-only',
-    AuthChecker,
-    RoleChecker('administrator'),
-    controller.adminAction
-)
-```
-
-Jika router sudah menjalankan `routes.use(AuthChecker)`, cukup tambahkan `RoleChecker(...)` pada route spesifik.
-
-## Aturan Socket.IO
-
-Socket utility berada di:
-
-```text
-src/app/utils/socket.js
-```
-
-Socket route berada di:
-
-```text
-src/interface/routes/socket.route.js
-```
-
-Socket controller berada di:
-
-```text
-src/interface/controllers/socket.controller.js
-```
-
-Socket use case berada di:
-
-```text
-src/app/usecases/socket
-```
-
-atau di module terkait jika event-nya spesifik, seperti:
-
-```text
-src/app/usecases/user/update-from-socket.js
-```
-
-Alur socket:
-
-```text
-socket event
-  -> socket.route.js
-  -> socket.controller.js
-  -> use case
-  -> emitSocketEvent(...)
-```
-
-Jika use case perlu mengirim event balik, inject `emitSocketEvent` lewat binder `index.js`.
-
-## Aturan Database
-
-Database aktif saat ini:
-
-- MySQL via Sequelize.
-
-File terkait:
-
-- `src/infrastructure/databases/sql.js`
-- `src/infrastructure/databases/index.js`
-- `src/infrastructure/config/config.js`
-
-MongoDB dan Redis sudah tersedia sebagai adapter, tetapi saat ini masih belum aktif di `src/infrastructure/databases/index.js`. Jangan memakai `mongoose` atau `redis` di fitur baru sebelum mengaktifkan dan meng-inject-nya dengan benar dari database index dan container.
-
-## Aturan File Upload / Import
-
-Untuk upload file, ikuti pola di user route:
-
-```js
-const multer = require('multer')
-const upload = multer({ dest: 'uploads/imports/users/' })
-```
-
-Parsing file dan validasi data harus berada di use case, bukan controller.
-
-## Gaya Sintaks
-
-Ikuti gaya kode existing:
-
-- Indentasi 4 spasi pada banyak file project ini.
-- Tidak perlu semicolon kecuali file existing di area itu sudah menggunakannya.
-- Gunakan `const` secara default.
-- Gunakan `async/await`.
-- Gunakan `try/catch` pada controller dan repository.
-- Nama file use case memakai kebab-case: `get-by-id.js`, `update-from-socket.js`.
-- Nama method use case/controller memakai camelCase.
-- Nama repository object existing memakai bentuk plural, contoh: `userRepositories`.
-
-## Checklist Sebelum Selesai
-
-Sebelum mengakhiri perubahan, pastikan:
-
-- Route baru sudah terdaftar.
-- Controller baru sudah memanggil use case, bukan repository/model langsung.
-- Use case baru sudah di-bind di `src/app/usecases/<module>/index.js`.
-- Module baru sudah di-inject di `src/container.js`.
-- Repository baru sudah dibuat di `src/domain/repositories` dan di-inject di `src/container.js`.
-- Model baru sudah dibuat dan di-inject di `src/container.js`.
-- Migration tersedia jika ada perubahan schema.
-- Response memakai `helpers.response`.
-- Validasi input memakai `Joi`.
-- Data sensitif seperti password tidak dikembalikan ke client.
-- Tidak ada credential baru yang di-hardcode.
-- Jalankan pengecekan yang relevan, minimal:
-
-```bash
-npm run migrate
-npm run dev
-```
-
-Jika tidak bisa menjalankan command karena dependency database/service tidak tersedia, jelaskan alasannya.
-
-## Larangan Penting
-
-- Jangan query Sequelize langsung dari route, controller, atau use case.
-- Jangan membuat controller yang berisi business logic panjang.
-- Jangan membuat use case yang membaca `req` atau `res`.
-- Jangan membuat repository yang mengembalikan format HTTP.
-- Jangan bypass `src/container.js` untuk membuat dependency manual.
-- Jangan mengganti arsitektur ke TypeScript, ESM, framework lain, atau ORM lain tanpa permintaan eksplisit.
-- Jangan menghapus pola existing hanya untuk refactor kosmetik.
-- Jangan mengubah file environment atau credential tanpa instruksi jelas.
